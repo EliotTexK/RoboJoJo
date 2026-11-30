@@ -2,6 +2,20 @@ from robojudo.config import ASSETS_DIR
 from robojudo.environment.env_cfgs import EnvCfg
 from robojudo.tools.tool_cfgs import DoFConfig, ForwardKinematicCfg
 
+# T-pose for the arm indices (shoulder pitch/roll/yaw, elbow, wrists) plus waist yaw,
+# applied on top of the locomotion policy (which keeps balancing the legs). Arms are
+# straight out to the sides at shoulder height (verified by FK on the 29-DoF MuJoCo
+# model: hands at (±0.42 m lateral, shoulder height)). Leg entries equal the default
+# stand pose — they are NOT applied while the loco policy balances the robot, and a
+# static straight-leg PD hold without a balancing policy is not stable on this robot.
+G1_T_POSE: list[float] = [
+    *[-0.1, 0.0, 0.0, 0.3, -0.2, 0.0],  # left leg (default stand; unused under loco control)
+    *[-0.1, 0.0, 0.0, 0.3, -0.2, 0.0],  # right leg (default stand; unused under loco control)
+    *[0.0, 0.0, 0.0],  # waist yaw | roll/pitch stay under loco control
+    0.0, 0.75, 1.55, 0.0, 0.0, 0.0, 0.0,  # left arm: pitch, roll, yaw, elbow, wrist roll/pitch/yaw
+    0.0, -0.75, -1.55, 0.0, 0.0, 0.0, 0.0,  # right arm
+]
+
 
 class G1_29DoF(DoFConfig):
     # num_dofs as 29

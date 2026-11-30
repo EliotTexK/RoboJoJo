@@ -1,0 +1,15 @@
+method,log,direction,policy,t_cmd,t_handover,status,success,MJA,RJJ,MAR,MPJPE,window_s,max_tilt_rad
+linear,transition_261129-190850_linear,loco->mimic,BeyondMimicPolicy@Dance_wose,1.04,3.06,interrupted,,nan,nan,nan,nan,,
+linear,transition_261129-190850_linear,mimic->loco,BeyondMimicPolicy@Dance_wose,3.14,3.64,overlapping,,nan,nan,nan,nan,,
+linear,transition_261129-190850_linear,loco->mimic,BeyondMimicPolicy@Dance_wose,6.84,8.86,valid,True,254.0435301940306,1096.6147210293507,36.85350716114044,24.710960388183594,3.0199999999999996,0.0828443807893343
+linear,transition_261129-190850_linear,mimic->loco,BeyondMimicPolicy@Dance_wose,11.92,12.42,valid,True,334.40059958957136,1600.018371560419,19.410794973373413,nan,1.5,0.031315768215656736
+linear,transition_261129-190850_linear,loco->mimic,BeyondMimicPolicy@Dance_wose,19.0,21.02,valid,True,438.1159245967865,1570.303714055444,36.512719094753265,24.827606201171875,3.0199999999999996,0.08652481835175697
+linear,transition_261129-190850_linear,mimic->loco,BeyondMimicPolicy@Dance_wose,24.52,25.02,interrupted,,nan,nan,nan,nan,,
+linear,transition_261129-190850_linear,loco->mimic,BeyondMimicPolicy@Dance_wose,25.060000000000002,27.080000000000002,overlapping,,nan,nan,nan,nan,,
+linear,transition_261129-190850_linear,mimic->loco,BeyondMimicPolicy@Dance_wose,30.92,31.42,interrupted,,nan,nan,nan,nan,,
+linear,transition_261129-190850_linear,loco->mimic,BeyondMimicPolicy@Dance_wose,31.44,33.46,overlapping,,nan,nan,nan,nan,,
+linear,transition_261129-190850_linear,mimic->loco,BeyondMimicPolicy@Dance_wose,35.480000000000004,35.980000000000004,interrupted,,nan,nan,nan,nan,,
+linear,transition_261129-190850_linear,loco->mimic,BeyondMimicPolicy@Dance_wose,36.0,38.02,overlapping,,nan,nan,nan,nan,,
+linear,transition_261129-191353_linear,loco->mimic,BeyondMimicPolicy@Dance_wose,0.64,2.66,valid,True,415.24852216243744,1226.3691398972596,35.80079674720764,22.629640579223633,3.02,0.08638084481647519
+linear,transition_261129-191353_linear,mimic->loco,BeyondMimicPolicy@Dance_wose,16.56,17.06,valid,True,815.1215374469757,3557.3993365548827,39.22097980976105,nan,1.5,0.1796474606121862
+linear,transition_261129-191353_linear,loco->mimic,BeyondMimicPolicy@Dance_wose,19.44,21.46,valid,True,349.1535395383835,1284.1996191745088,36.58163994550705,23.831941604614258,3.0199999999999996,0.08269343945691059

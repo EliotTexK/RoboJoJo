@@ -1,5 +1,7 @@
 from robojudo.pipeline.pipeline_cfgs import RlLocoMimicPipelineCfg
 
+from ..env.g1_env_cfg import G1_T_POSE
+
 
 class G1RlLocoMimicPipelineCfg(RlLocoMimicPipelineCfg):
     """
@@ -8,6 +10,9 @@ class G1RlLocoMimicPipelineCfg(RlLocoMimicPipelineCfg):
 
     # ===== Pipeline Config =====
     robot: str = "g1"
+
+    # ===== T-pose transition Config =====
+    t_pose: list[float] | None = G1_T_POSE
 
     # ===== Upper body override Config =====
     upper_dof_num: int = 17

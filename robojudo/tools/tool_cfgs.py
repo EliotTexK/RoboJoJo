@@ -86,3 +86,14 @@ class DoFConfig(Config):
                 setattr(self, prop_key, value)
         # print(f"({self.__class__.__name__}) {self.prop_keys}")
         return self
+
+
+class TransitionLogCfg(Config):
+    enabled: bool = False
+    base_path: str = "logs/transition"
+    tag: str = ""
+    """Free-form label stored in the folder name and meta.json (e.g. the switching method)."""
+    fall_tilt_rad: float = 1.0
+    """Base tilt treated as a fall. Raw base pose is logged too, so the metric script can re-derive it."""
+    meta: dict = {}
+    """Extra metadata stored as-is in meta.json (method name, seed, scenario parameters...)."""

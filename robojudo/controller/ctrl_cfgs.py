@@ -8,6 +8,21 @@ class CtrlCfg(Config):
     triggers_extra: dict[str, str] = {}  # extra trigger conditions
 
 
+class TerminalCtrlCfg(CtrlCfg):
+    ctrl_type: str = "TerminalCtrl"
+
+    triggers: dict[str, str] = {
+        "`": "[SIM_REBORN]",
+        "<": "[MOTION_FADE_IN]",  # note: with shift
+        ">": "[MOTION_FADE_OUT]",  # note: with shift
+        "|": "[MOTION_RESET]",  # note: with shift
+        "{": "[MOTION_LOAD_PREV]",  # note: with shift
+        "}": "[MOTION_LOAD_NEXT]",  # note: with shift
+    }
+    """Keys are read from stdin in cbreak mode (no Enter needed). Unlike KeyboardCtrl,
+    this works on Wayland/headless sessions where pynput receives nothing."""
+
+
 class KeyboardCtrlCfg(CtrlCfg):
     ctrl_type: str = "KeyboardCtrl"
 
