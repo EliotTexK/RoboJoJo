@@ -57,7 +57,12 @@ class PolicyInterpManager(PolicyManager):
         self.to_tpose_steps = max(1, round((cfg.to_tpose_s if cfg is not None else 1.0) * self.freq))
         self.hold_steps = max(1, round((cfg.hold_s if cfg is not None else 2.0) * self.freq))
         self.from_tpose_steps = max(1, round((cfg.from_tpose_s if cfg is not None else 1.0) * self.freq))
+
+        # Control-command crossfade, shared by round-trip and legacy switches.
         self.crossfade_steps = max(1, round((cfg.crossfade_s if cfg is not None else 0.5) * self.freq))
+        self._last_pd_target: np.ndarray | None = None
+        self._crossfade_from: np.ndarray | None = None
+        self._crossfade_step = 0
 
         # Round-trip state machine: idle -> to_tpose -> hold -> from_tpose -> crossfade -> idle
         self.phase = "idle"
@@ -65,7 +70,6 @@ class PolicyInterpManager(PolicyManager):
         self._phase_from: np.ndarray | None = None
         self._phase_target: np.ndarray | None = None
         self._rt_target_policy_id: int | None = None
-        self.crossfade_from: np.ndarray | None = None
 
         self.policy_loco_id = 0
         self.policy_mimic_num = len(cfg_policies)
@@ -85,6 +89,33 @@ class PolicyInterpManager(PolicyManager):
 
         self.loco_dof_pos = loco_dof_pos if loco_dof_pos is not None else self.env.default_pos.copy()
         self.override_dof_pos = self.loco_dof_pos.copy()
+
+    def set_policy(self, policy_id: int):
+        previous_policy_id = self.current_policy_id
+        super().set_policy(policy_id)
+        if policy_id != previous_policy_id:
+            self._start_crossfade()
+
+    def _start_crossfade(self):
+        self._crossfade_from = self._last_pd_target
+        self._crossfade_step = 0
+
+    def blend_pd_target(self, pd_target: np.ndarray) -> np.ndarray:
+        if self._crossfade_from is None or self._crossfade_step >= self.crossfade_steps:
+            return pd_target
+        if self._crossfade_step == 0:
+            return self._crossfade_from.copy()
+        beta = ease(self._crossfade_step / self.crossfade_steps, "quintic")
+        return (1.0 - beta) * self._crossfade_from + beta * pd_target
+
+    def record_pd_target(self, pd_target: np.ndarray):
+        """Save the dispatched target and advance the fade by one control tick."""
+        self._last_pd_target = pd_target.copy()
+        if self._crossfade_from is not None:
+            if self._crossfade_step >= self.crossfade_steps:
+                self._crossfade_from = None
+            else:
+                self._crossfade_step += 1
 
     def _interpolate_init(
         self,
@@ -113,7 +144,8 @@ class PolicyInterpManager(PolicyManager):
             self.interp_callback_start()
             self.interp_callback_start = None
 
-        self.interp_start_pos = self.env.dof_pos.copy()
+        start_pos = self._last_pd_target if self._last_pd_target is not None else self.env.dof_pos
+        self.interp_start_pos = start_pos.copy()
         self.interp_target_pos = self.interp_get_target_pos()
         self.interp_timestep = 0
         self.interp_state = self.InterpState.IN_PROGRESS
@@ -142,8 +174,18 @@ class PolicyInterpManager(PolicyManager):
         if self.interp_pbar:
             self.interp_pbar.set(self.interp_timestep)
 
-        progress = self.interp_timestep / self.interp_durations[1]
-        alpha = min(progress, 1.0)
+        progress = min(self.interp_timestep / self.interp_durations[1], 1.0)
+
+        # Enable one interpolation option.
+        # Linear interpolation
+        # alpha = progress
+        # Quintic interpolation
+        # alpha = ease(progress, "quintic")
+        # Cubic interpolation
+        alpha = ease(progress, "cubic")
+        # Quartic interpolation
+        # alpha = 8.0 * progress**4 if progress < 0.5 else 1.0 - 8.0 * (1.0 - progress)**4
+
         self.interp_alpha = alpha
         self.override_dof_pos = (1 - alpha) * self.interp_start_pos + alpha * self.interp_target_pos
 
@@ -153,13 +195,6 @@ class PolicyInterpManager(PolicyManager):
             self.interp_state = self.InterpState.END
 
     # ---------------- T-pose round-trip state machine ----------------
-    @property
-    def crossfade_beta(self) -> float | None:
-        """Eased blend weight (0 -> handover pose, 1 -> live policy) while crossfading, else None."""
-        if self.phase != "crossfade":
-            return None
-        return ease(self._phase_step / self.crossfade_steps, self.easing)
-
     def _transition_target_pos(self, policy_id: int) -> np.ndarray:
         if policy_id == self.policy_loco_id:
             return np.asarray(self.loco_dof_pos, dtype=np.float32).copy()
@@ -180,9 +215,8 @@ class PolicyInterpManager(PolicyManager):
         self._rt_target_policy_id = target_policy_id
         self.phase = "to_tpose"
         self._phase_step = 0
-        self._phase_from = None  # captured on first step from env_data
+        self._phase_from = None
         self._phase_target = None
-        self.crossfade_from = None
         self.interp_alpha = 0.0
         logger.info(f"T-pose round trip started -> target policy {target_policy_id} ({target.name})")
 
@@ -190,7 +224,8 @@ class PolicyInterpManager(PolicyManager):
         if self.phase == "idle":
             return
         if self._phase_from is None:
-            self._phase_from = np.asarray(env_data.dof_pos, dtype=np.float32).copy()
+            start_pos = self._last_pd_target if self._last_pd_target is not None else env_data.dof_pos
+            self._phase_from = np.asarray(start_pos).copy()
 
         if self.phase == "to_tpose":
             alpha = ease(min(self._phase_step / self.to_tpose_steps, 1.0), self.easing)
@@ -216,22 +251,17 @@ class PolicyInterpManager(PolicyManager):
             self.override_dof_pos = (1.0 - alpha) * self._phase_from + alpha * self._phase_target
             self.interp_alpha = alpha
             if self._phase_step >= self.from_tpose_steps:
-                # Handover: target policy takes over from here (loco is already active
-                # when the target is loco; only reset/switch when the target differs).
-                self.crossfade_from = self._phase_target.copy()
                 if self.current_policy_id != self._rt_target_policy_id:
                     self.set_policy(self._rt_target_policy_id)
+                else:
+                    self._start_crossfade()
                 self._enter_phase("crossfade")
                 self.interp_alpha = None
             else:
                 self._phase_step += 1
 
-        elif self.phase == "crossfade":
-            self.interp_alpha = None
-            if self._phase_step >= self.crossfade_steps:
-                self._enter_phase("idle")
-            else:
-                self._phase_step += 1
+        elif self.phase == "crossfade" and self._crossfade_from is None:
+            self._enter_phase("idle")
 
     def _enter_phase(self, phase: str):
         self.phase = phase
@@ -484,24 +514,19 @@ class RlLocoMimicPipeline(RlMultiPolicyPipeline):
         if len(commands) > 0:
             logger.info(f"{'=' * 10} COMMANDS {'=' * 10}\n{commands}")
 
-        if self.policy_manager.current_policy_id == self.policy_manager.policy_loco_id:
-            ctrl_data["ref_dof_pos"] = self.policy.obs_adapter.fit(self.policy_manager.override_dof_pos)
+        pm = self.policy_manager
+        is_loco = pm.current_policy_id == pm.policy_loco_id
+        if is_loco:
+            ctrl_data["ref_dof_pos"] = self.policy.obs_adapter.fit(pm.override_dof_pos)
 
         obs, extras = self.policy.get_observation(env_data, ctrl_data)
         # Read before get_pd_target: the policy advances its command there.
         ref_dof_pos = self._get_ref_dof_pos() if self.transition_logger is not None else None
 
         pd_target = self.policy.get_pd_target(obs)
-
-        phase = self.policy_manager.phase if self.policy_manager.roundtrip_enabled else "idle"
-        if phase in ("to_tpose", "hold", "from_tpose"):
-            # Loco policy keeps the legs (balance); T-pose goes onto the upper-body override indices.
-            pd_target[self.override_dof_indices] = self.policy_manager.override_dof_pos[self.override_dof_indices]
-        elif phase == "crossfade":
-            beta = self.policy_manager.crossfade_beta
-            pd_target = (1.0 - beta) * self.policy_manager.crossfade_from + beta * pd_target
-        elif self.policy_manager.current_policy_id == self.policy_manager.policy_loco_id:
-            pd_target[self.override_dof_indices] = self.policy_manager.override_dof_pos[self.override_dof_indices]
+        if is_loco:
+            pd_target[self.override_dof_indices] = pm.override_dof_pos[self.override_dof_indices]
+        pd_target = pm.blend_pd_target(pd_target)
 
         if self.transition_logger is not None and not dry_run:
             self.transition_logger.record_step(
@@ -515,7 +540,7 @@ class RlLocoMimicPipeline(RlMultiPolicyPipeline):
 
         if not dry_run:
             self.env.step(pd_target, extras.get("hand_pose", None))
-            # logger.debug(pd_target)
+            pm.record_pd_target(pd_target)
 
         self.post_step_callback(env_data, ctrl_data, extras, pd_target)
 

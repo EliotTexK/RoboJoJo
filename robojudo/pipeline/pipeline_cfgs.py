@@ -77,7 +77,7 @@ class RlLocoMimicPipelineCfg(PipelineCfg):
     """Route every policy switch (and run start) through a full-body T-pose round trip:
     current pose -> T-pose (hold) -> target policy init pose, with a blend-in to the policy afterwards."""
     easing: str = "quintic"
-    """Easing for the T-pose interpolation legs and the post-handover crossfade: linear | smoothstep | cubic | quintic"""
+    """Easing for the T-pose interpolation legs (linear, smoothstep, cubic, or quintic)."""
     to_tpose_s: float = 1.0
     """Seconds from current pose to T-pose"""
     hold_s: float = 2.0
@@ -85,7 +85,7 @@ class RlLocoMimicPipelineCfg(PipelineCfg):
     from_tpose_s: float = 1.0
     """Seconds from T-pose to the target policy's init pose"""
     crossfade_s: float = 0.5
-    """Seconds to blend pd_target from the handover pose into the live policy output"""
+    """Seconds to blend from the last sent joint target into the live command with quintic easing."""
     t_pose: list[float] | None = None
     """Full-body T-pose in env joint order. Required when enable_tpose_roundtrip is set."""
 
