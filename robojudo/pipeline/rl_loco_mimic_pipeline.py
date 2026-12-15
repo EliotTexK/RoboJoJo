@@ -59,7 +59,7 @@ class PolicyInterpManager(PolicyManager):
         self.from_tpose_steps = max(1, round((cfg.from_tpose_s if cfg is not None else 1.0) * self.freq))
 
         # Control-command crossfade, shared by round-trip and legacy switches.
-        self.crossfade_steps = max(1, round((cfg.crossfade_s if cfg is not None else 0.5) * self.freq))
+        self.crossfade_steps = max(1, round((cfg.crossfade_s if cfg is not None else 3) * self.freq))
         self._last_pd_target: np.ndarray | None = None
         self._crossfade_from: np.ndarray | None = None
         self._crossfade_step = 0
@@ -178,11 +178,11 @@ class PolicyInterpManager(PolicyManager):
 
         # Enable one interpolation option.
         # Linear interpolation
-        # alpha = progress
+        alpha = progress
         # Quintic interpolation
-        # alpha = ease(progress, "quintic")
+        #alpha = ease(progress, "quintic")
         # Cubic interpolation
-        alpha = ease(progress, "cubic")
+        # alpha = ease(progress, "cubic")
         # Quartic interpolation
         # alpha = 8.0 * progress**4 if progress < 0.5 else 1.0 - 8.0 * (1.0 - progress)**4
 
